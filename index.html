@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Romeo</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       font-family:system-ui,sans-serif;background:#111;color:#eee;text-align:center;padding:16px}
+  button{font-size:20px;padding:16px 28px;border:0;border-radius:12px;background:#2ea44f;color:#fff}
+  p{font-size:18px}
+</style>
+</head>
+<body>
+<div>
+  <p id="msg">Getting your location…</p>
+  <button id="go" hidden>Talk to Romeo</button>
+</div>
+<script>
+const BASE = "https://elevenlabs.io/app/talk-to?agent_id=agent_2301kwhb8dcvek0tjvw2qp64ambj";
+const msg = document.getElementById("msg");
+const btn = document.getElementById("go");
+
+function openRomeo(place){
+  const url = place ? BASE + "&var_location=" + encodeURIComponent(place) : BASE;
+  window.location.replace(url);
+}
+
+async function lookup(lat, lon){
+  try{
+    const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+    const d = await r.json();
+    const town = d.city || d.locality || d.principalSubdivision;
+    if (town) return d.countryName ? `${town}, ${d.countryName}` : town;
+  }catch(e){}
+  try{
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&lat=${lat}&lon=${lon}`);
+    const d = await r.json(); const a = d.address || {};
+    const town = a.city || a.town || a.village || a.county;
+    if (town) return a.country ? `${town}, ${a.country}` : town;
+  }catch(e){}
+  return "";
+}
+
+function start(){
+  if (!navigator.geolocation){ openRomeo(""); return; }
+  navigator.geolocation.getCurrentPosition(
+    async p => { msg.textContent = "Finding your town…";
+                 openRomeo(await lookup(p.coords.latitude, p.coords.longitude)); },
+    () => { msg.textContent = "Location not allowed. Opening Romeo without it…";
+            setTimeout(() => openRomeo(""), 1500); },
+    { enableHighAccuracy:false, timeout:15000, maximumAge:600000 }
+  );
+}
+start();
+btn.onclick = start;
+</script>
+</body>
+</html>
