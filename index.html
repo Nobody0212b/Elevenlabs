@@ -21,11 +21,28 @@ const BASE = "https://elevenlabs.io/app/talk-to?agent_id=agent_2301kwhb8dcvek0tj
 const msg = document.getElementById("msg");
 const btn = document.getElementById("go");
 
-function openRomeo(place){
-  const h = new Date().getHours();
-  const tod = h >= 5 && h < 12 ? "morning" : h >= 12 && h < 18 ? "afternoon" : "evening";
-  let url = BASE + "&var_time_of_day=" + tod;
+const WX = {0:"clear sky",1:"mainly clear",2:"partly cloudy",3:"overcast",45:"fog",48:"freezing fog",
+  51:"light drizzle",53:"drizzle",55:"heavy drizzle",56:"freezing drizzle",57:"freezing drizzle",
+  61:"light rain",63:"rain",65:"heavy rain",66:"freezing rain",67:"freezing rain",
+  71:"light snow",73:"snow",75:"heavy snow",77:"snow grains",80:"light showers",81:"showers",82:"heavy showers",
+  85:"snow showers",86:"heavy snow showers",95:"thunderstorm",96:"thunderstorm with hail",99:"thunderstorm with hail"};
+
+async function weather(lat, lon){
+  try{
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+    const d = await r.json();
+    const t = Math.round(d.current.temperature_2m);
+    const desc = WX[d.current.weather_code] || "unknown conditions";
+    const hi = Math.round(d.daily.temperature_2m_max[0]), lo = Math.round(d.daily.temperature_2m_min[0]);
+    return `${desc}, ${t}°C now, high ${hi}°C, low ${lo}°C`;
+  }catch(e){ return ""; }
+}
+
+function openRomeo(place, wx){
+  const day = new Date().toLocaleDateString("en-GB", { weekday: "long" });
+  let url = BASE + "&var_day_of_week=" + day;
   if (place) url += "&var_location=" + encodeURIComponent(place);
+  if (wx) url += "&var_weather=" + encodeURIComponent(wx);
   window.location.replace(url);
 }
 
@@ -48,8 +65,10 @@ async function lookup(lat, lon){
 function start(){
   if (!navigator.geolocation){ openRomeo(""); return; }
   navigator.geolocation.getCurrentPosition(
-    async p => { msg.textContent = "Finding your town…";
-                 openRomeo(await lookup(p.coords.latitude, p.coords.longitude)); },
+    async p => { msg.textContent = "Finding your town and weather…";
+                 const { latitude: la, longitude: lo } = p.coords;
+                 const [place, wx] = await Promise.all([lookup(la, lo), weather(la, lo)]);
+                 openRomeo(place, wx); },
     () => { msg.textContent = "Location not allowed. Opening Romeo without it…";
             setTimeout(() => openRomeo(""), 1500); },
     { enableHighAccuracy:false, timeout:15000, maximumAge:600000 }
