@@ -22,7 +22,10 @@ const msg = document.getElementById("msg");
 const btn = document.getElementById("go");
 
 function openRomeo(place){
-  const url = place ? BASE + "&var_location=" + encodeURIComponent(place) : BASE;
+  const h = new Date().getHours();
+  const tod = h >= 5 && h < 12 ? "morning" : h >= 12 && h < 18 ? "afternoon" : "evening";
+  let url = BASE + "&var_time_of_day=" + tod;
+  if (place) url += "&var_location=" + encodeURIComponent(place);
   window.location.replace(url);
 }
 
